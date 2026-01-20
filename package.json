@@ -1,0 +1,32 @@
+{
+  "name": "aris-mac-cleaner",
+  "version": "2.0.0",
+  "description": "Sistema de manutenção automática para macOS - Limpa caches, liberta espaço e mostra Health Score",
+  "author": "Salvador Reis",
+  "license": "MIT",
+  "bin": {
+    "aris-mac-cleaner": "./bin/cli.js"
+  },
+  "keywords": [
+    "mac",
+    "cleaner",
+    "macos",
+    "cleanup",
+    "cache",
+    "maintenance",
+    "optimization"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/salvadorreis/mac-cleaner-pro"
+  },
+  "engines": {
+    "node": ">=14.0.0"
+  },
+  "os": [
+    "darwin"
+  ],
+  "files": [
+    "bin"
+  ]
+}
