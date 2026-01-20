@@ -1,11 +1,9 @@
 #!/bin/bash
 
 # ╔══════════════════════════════════════════════════════════════════════════════╗
-# ║                      ARIS MAC CLEANER - INSTALADOR                            ║
+# ║                      ARIS MAC CLEANER v2.1 - INTERATIVO                       ║
 # ║                         por Salvador Reis                                     ║
 # ╚══════════════════════════════════════════════════════════════════════════════╝
-
-set -e
 
 RED='\033[0;31m'
 GREEN='\033[0;32m'
@@ -25,12 +23,15 @@ clear
 
 echo ""
 echo -e "${CYAN}╔══════════════════════════════════════════════════════════════════╗${NC}"
-echo -e "${CYAN}║${NC}${WHITE}                    ARIS MAC CLEANER v2.0                        ${NC}${CYAN}║${NC}"
+echo -e "${CYAN}║${NC}${WHITE}                    ARIS MAC CLEANER v2.1                        ${NC}${CYAN}║${NC}"
 echo -e "${CYAN}║${NC}${DIM}                  $(date '+%A, %d %B %Y • %H:%M')                   ${NC}${CYAN}║${NC}"
 echo -e "${CYAN}╚══════════════════════════════════════════════════════════════════╝${NC}"
 echo ""
 
+# ══════════════════════════════════════════════════════════════════════════════
 # FASE 1: DIAGNÓSTICO
+# ══════════════════════════════════════════════════════════════════════════════
+
 echo -e "${WHITE}┌─────────────────────────────────────────────────────────────────┐${NC}"
 echo -e "${WHITE}│${NC}  ${BLUE}▶ FASE 1: DIAGNÓSTICO DO SISTEMA${NC}                               ${WHITE}│${NC}"
 echo -e "${WHITE}└─────────────────────────────────────────────────────────────────┘${NC}"
@@ -88,98 +89,210 @@ echo -e "  ${BULLET} ${WHITE}Swap${NC}       ${SWAP_USED_INT}MB em uso          
 echo -e "  ${BULLET} ${WHITE}CPU${NC}        ${CPU_USED}% em uso                 ${CPU_STATUS}"
 echo ""
 
+# ══════════════════════════════════════════════════════════════════════════════
 # FASE 2: ANÁLISE
+# ══════════════════════════════════════════════════════════════════════════════
+
 echo -e "${WHITE}┌─────────────────────────────────────────────────────────────────┐${NC}"
-echo -e "${WHITE}│${NC}  ${BLUE}▶ FASE 2: ANÁLISE DE LIMPEZA${NC}                                   ${WHITE}│${NC}"
+echo -e "${WHITE}│${NC}  ${BLUE}▶ FASE 2: ANÁLISE - O QUE PODE SER LIMPO${NC}                        ${WHITE}│${NC}"
 echo -e "${WHITE}└─────────────────────────────────────────────────────────────────┘${NC}"
 echo ""
 
-TOTAL_CLEAN=0
+# Arrays para guardar items
+declare -a ITEM_NAMES
+declare -a ITEM_PATHS
+declare -a ITEM_SIZES
+declare -a ITEM_SELECTED
+ITEM_COUNT=0
+TOTAL_SIZE=0
 
-check_size() {
+add_item() {
     local path="$1"
     local name="$2"
-    if [ -d "$path" ] || [ -f "$path" ]; then
-        local size=$(du -sm "$path" 2>/dev/null | awk '{print $1}')
+    local expanded_path="${path/#\~/$HOME}"
+
+    if [ -d "$expanded_path" ] || [ -f "$expanded_path" ]; then
+        local size=$(du -sm "$expanded_path" 2>/dev/null | awk '{print $1}')
         if [ ! -z "$size" ] && [ "$size" -gt 0 ]; then
-            TOTAL_CLEAN=$((TOTAL_CLEAN + size))
-            printf "  ${BULLET} %-25s ${DIM}%6s MB${NC}\n" "$name" "$size"
+            ITEM_NAMES[$ITEM_COUNT]="$name"
+            ITEM_PATHS[$ITEM_COUNT]="$expanded_path"
+            ITEM_SIZES[$ITEM_COUNT]="$size"
+            ITEM_SELECTED[$ITEM_COUNT]=1
+            TOTAL_SIZE=$((TOTAL_SIZE + size))
+            ITEM_COUNT=$((ITEM_COUNT + 1))
         fi
     fi
 }
 
-check_size ~/Library/Caches/Google "Google Cache"
-check_size ~/Library/Caches/com.spotify.client "Spotify Cache"
-check_size ~/Library/Caches/CocoaPods "CocoaPods Cache"
-check_size ~/Library/Caches/Homebrew "Homebrew Cache"
-check_size ~/Library/Caches/typescript "TypeScript Cache"
-check_size ~/Library/Caches/node-gyp "Node-gyp Cache"
-check_size ~/Library/Caches/pip "Pip Cache"
-check_size ~/Library/Caches/yarn "Yarn Cache"
-check_size ~/Library/Caches/pnpm "pnpm Cache"
-check_size ~/.npm "npm Cache"
-check_size ~/Library/Application\ Support/Code/User/workspaceStorage "VS Code Storage"
-check_size ~/Library/Developer/Xcode/DerivedData "Xcode DerivedData"
+add_item "~/Library/Caches/Google" "Google/Chrome Cache"
+add_item "~/Library/Caches/com.spotify.client" "Spotify Cache"
+add_item "~/Library/Caches/CocoaPods" "CocoaPods Cache"
+add_item "~/Library/Caches/Homebrew" "Homebrew Cache"
+add_item "~/Library/Caches/typescript" "TypeScript Cache"
+add_item "~/Library/Caches/node-gyp" "Node-gyp Cache"
+add_item "~/Library/Caches/pip" "Pip Cache"
+add_item "~/Library/Caches/yarn" "Yarn Cache"
+add_item "~/Library/Caches/pnpm" "pnpm Cache"
+add_item "~/.npm" "npm Cache"
+add_item "~/Library/Application Support/Code/User/workspaceStorage" "VS Code Workspace"
+add_item "~/Library/Developer/Xcode/DerivedData" "Xcode DerivedData"
+add_item "~/Library/Application Support/Google/GoogleUpdater/crx_cache" "Google Updater"
+add_item "~/Library/Application Support/Google/Chrome/component_crx_cache" "Chrome Components"
+add_item "~/Library/Logs" "System Logs"
 
+# Claude versões antigas
 if [ -d ~/.local/share/claude/versions/ ]; then
-    CLAUDE_OLD=$(cd ~/.local/share/claude/versions/ && ls -t | tail -n +2 | xargs du -sm 2>/dev/null | awk '{sum+=$1} END {print sum}')
-    if [ ! -z "$CLAUDE_OLD" ] && [ "$CLAUDE_OLD" -gt 0 ]; then
-        TOTAL_CLEAN=$((TOTAL_CLEAN + CLAUDE_OLD))
-        printf "  ${BULLET} %-25s ${DIM}%6s MB${NC}\n" "Claude (versões antigas)" "$CLAUDE_OLD"
+    CLAUDE_COUNT=$(cd ~/.local/share/claude/versions/ && ls -t | tail -n +2 | wc -l | tr -d ' ')
+    if [ "$CLAUDE_COUNT" -gt 0 ]; then
+        CLAUDE_SIZE=$(cd ~/.local/share/claude/versions/ && ls -t | tail -n +2 | xargs du -sm 2>/dev/null | awk '{sum+=$1} END {print sum}')
+        if [ ! -z "$CLAUDE_SIZE" ] && [ "$CLAUDE_SIZE" -gt 0 ]; then
+            ITEM_NAMES[$ITEM_COUNT]="Claude (${CLAUDE_COUNT} versões antigas)"
+            ITEM_PATHS[$ITEM_COUNT]="CLAUDE_VERSIONS"
+            ITEM_SIZES[$ITEM_COUNT]="$CLAUDE_SIZE"
+            ITEM_SELECTED[$ITEM_COUNT]=1
+            TOTAL_SIZE=$((TOTAL_SIZE + CLAUDE_SIZE))
+            ITEM_COUNT=$((ITEM_COUNT + 1))
+        fi
     fi
 fi
 
-echo ""
-echo -e "  ${ARROW} ${WHITE}Total a libertar:${NC} ${GREEN}~$((TOTAL_CLEAN / 1024)) GB${NC} ${DIM}(${TOTAL_CLEAN} MB)${NC}"
+# Downloads antigos
+DMG_COUNT=$(find ~/Downloads -name "*.dmg" -mtime +7 2>/dev/null | wc -l | tr -d ' ')
+ZIP_COUNT=$(find ~/Downloads -name "*.zip" -mtime +30 2>/dev/null | wc -l | tr -d ' ')
+if [ "$DMG_COUNT" -gt 0 ] || [ "$ZIP_COUNT" -gt 0 ]; then
+    DL_SIZE=$(find ~/Downloads \( -name "*.dmg" -mtime +7 -o -name "*.zip" -mtime +30 \) -exec du -sm {} \; 2>/dev/null | awk '{sum+=$1} END {print sum}')
+    if [ ! -z "$DL_SIZE" ] && [ "$DL_SIZE" -gt 0 ]; then
+        ITEM_NAMES[$ITEM_COUNT]="Downloads antigos (${DMG_COUNT} dmg, ${ZIP_COUNT} zip)"
+        ITEM_PATHS[$ITEM_COUNT]="OLD_DOWNLOADS"
+        ITEM_SIZES[$ITEM_COUNT]="$DL_SIZE"
+        ITEM_SELECTED[$ITEM_COUNT]=1
+        TOTAL_SIZE=$((TOTAL_SIZE + DL_SIZE))
+        ITEM_COUNT=$((ITEM_COUNT + 1))
+    fi
+fi
+
+if [ "$ITEM_COUNT" -eq 0 ]; then
+    echo -e "  ${GREEN}${CHECK}${NC} Sistema já está limpo! Nada para remover."
+    echo ""
+    exit 0
+fi
+
+# Mostrar items encontrados
+echo -e "  ${WHITE}Encontrados $ITEM_COUNT items (${TOTAL_SIZE} MB total):${NC}"
 echo ""
 
-# FASE 3: LIMPEZA
+for i in $(seq 0 $((ITEM_COUNT - 1))); do
+    printf "  ${CYAN}[%2d]${NC} %-35s ${DIM}%6s MB${NC}\n" "$((i + 1))" "${ITEM_NAMES[$i]}" "${ITEM_SIZES[$i]}"
+done
+
+echo ""
+echo -e "  ${ARROW} ${WHITE}Total:${NC} ${GREEN}~$((TOTAL_SIZE / 1024)) GB${NC} ${DIM}(${TOTAL_SIZE} MB)${NC}"
+echo ""
+
+# ══════════════════════════════════════════════════════════════════════════════
+# FASE 3: SELEÇÃO
+# ══════════════════════════════════════════════════════════════════════════════
+
 echo -e "${WHITE}┌─────────────────────────────────────────────────────────────────┐${NC}"
-echo -e "${WHITE}│${NC}  ${BLUE}▶ FASE 3: LIMPEZA EM PROGRESSO${NC}                                 ${WHITE}│${NC}"
+echo -e "${WHITE}│${NC}  ${BLUE}▶ FASE 3: SELECIONA O QUE QUERES LIMPAR${NC}                         ${WHITE}│${NC}"
+echo -e "${WHITE}└─────────────────────────────────────────────────────────────────┘${NC}"
+echo ""
+echo -e "  ${DIM}Opções:${NC}"
+echo -e "    ${CYAN}a${NC} = Limpar tudo"
+echo -e "    ${CYAN}n${NC} = Cancelar"
+echo -e "    ${CYAN}1,3,5${NC} = Limpar apenas os items 1, 3 e 5"
+echo -e "    ${CYAN}1-5${NC} = Limpar items de 1 a 5"
+echo -e "    ${CYAN}1-5,8,10${NC} = Combinação"
+echo ""
+echo -ne "  ${WHITE}Escolha ${NC}${DIM}[a/n/números]${NC}${WHITE}:${NC} "
+read -r CHOICE
+
+if [ "$CHOICE" = "n" ] || [ "$CHOICE" = "N" ]; then
+    echo ""
+    echo -e "  ${YELLOW}Cancelado pelo utilizador${NC}"
+    echo ""
+    exit 0
+fi
+
+# Processar seleção
+if [ "$CHOICE" != "a" ] && [ "$CHOICE" != "A" ]; then
+    # Desselecionar todos primeiro
+    for i in $(seq 0 $((ITEM_COUNT - 1))); do
+        ITEM_SELECTED[$i]=0
+    done
+
+    # Processar input do utilizador
+    IFS=',' read -ra PARTS <<< "$CHOICE"
+    for part in "${PARTS[@]}"; do
+        if [[ "$part" == *"-"* ]]; then
+            # Range (ex: 1-5)
+            START=$(echo "$part" | cut -d'-' -f1)
+            END=$(echo "$part" | cut -d'-' -f2)
+            for j in $(seq $START $END); do
+                idx=$((j - 1))
+                if [ $idx -ge 0 ] && [ $idx -lt $ITEM_COUNT ]; then
+                    ITEM_SELECTED[$idx]=1
+                fi
+            done
+        else
+            # Número individual
+            idx=$((part - 1))
+            if [ $idx -ge 0 ] && [ $idx -lt $ITEM_COUNT ]; then
+                ITEM_SELECTED[$idx]=1
+            fi
+        fi
+    done
+fi
+
+# ══════════════════════════════════════════════════════════════════════════════
+# FASE 4: LIMPEZA
+# ══════════════════════════════════════════════════════════════════════════════
+
+echo ""
+echo -e "${WHITE}┌─────────────────────────────────────────────────────────────────┐${NC}"
+echo -e "${WHITE}│${NC}  ${BLUE}▶ FASE 4: LIMPEZA EM PROGRESSO${NC}                                 ${WHITE}│${NC}"
 echo -e "${WHITE}└─────────────────────────────────────────────────────────────────┘${NC}"
 echo ""
 
-clean_item() {
-    local path="$1"
-    local name="$2"
-    if [ -d "$path" ] || [ -f "$path" ]; then
-        rm -rf "$path" 2>/dev/null
-        echo -e "  ${GREEN}${CHECK}${NC} $name"
+CLEANED_SIZE=0
+
+for i in $(seq 0 $((ITEM_COUNT - 1))); do
+    if [ "${ITEM_SELECTED[$i]}" -eq 1 ]; then
+        path="${ITEM_PATHS[$i]}"
+        name="${ITEM_NAMES[$i]}"
+        size="${ITEM_SIZES[$i]}"
+
+        if [ "$path" = "CLAUDE_VERSIONS" ]; then
+            # Caso especial: Claude versões antigas
+            cd ~/.local/share/claude/versions/
+            ls -t | tail -n +2 | xargs rm -rf 2>/dev/null
+            echo -e "  ${GREEN}${CHECK}${NC} $name"
+            CLEANED_SIZE=$((CLEANED_SIZE + size))
+        elif [ "$path" = "OLD_DOWNLOADS" ]; then
+            # Caso especial: Downloads antigos
+            find ~/Downloads -name "*.dmg" -mtime +7 -delete 2>/dev/null
+            find ~/Downloads -name "*.zip" -mtime +30 -delete 2>/dev/null
+            echo -e "  ${GREEN}${CHECK}${NC} $name"
+            CLEANED_SIZE=$((CLEANED_SIZE + size))
+        elif [ -d "$path" ] || [ -f "$path" ]; then
+            rm -rf "$path" 2>/dev/null
+            echo -e "  ${GREEN}${CHECK}${NC} $name"
+            CLEANED_SIZE=$((CLEANED_SIZE + size))
+        fi
     fi
-}
+done
 
-npm cache clean --force 2>/dev/null && echo -e "  ${GREEN}${CHECK}${NC} npm cache"
-
-clean_item ~/Library/Caches/Google "Google Cache"
-clean_item ~/Library/Caches/com.spotify.client "Spotify Cache"
-clean_item ~/Library/Caches/CocoaPods "CocoaPods Cache"
-clean_item ~/Library/Caches/Homebrew "Homebrew Cache"
-clean_item ~/Library/Caches/typescript "TypeScript Cache"
-clean_item ~/Library/Caches/node-gyp "Node-gyp Cache"
-clean_item ~/Library/Caches/pip "Pip Cache"
-clean_item ~/Library/Caches/yarn "Yarn Cache"
-clean_item ~/Library/Caches/pnpm "pnpm Cache"
-clean_item ~/Library/Application\ Support/Code/User/workspaceStorage "VS Code Storage"
-clean_item ~/Library/Developer/Xcode/DerivedData "Xcode DerivedData"
-clean_item ~/Library/Application\ Support/Google/GoogleUpdater/crx_cache "Google Updater"
-clean_item ~/Library/Application\ Support/Google/Chrome/component_crx_cache "Chrome Components"
-
-if [ -d ~/.local/share/claude/versions/ ]; then
-    cd ~/.local/share/claude/versions/
-    REMOVED=$(ls -t | tail -n +2 | wc -l | tr -d ' ')
-    ls -t | tail -n +2 | xargs rm -rf 2>/dev/null
-    if [ "$REMOVED" -gt 0 ]; then
-        echo -e "  ${GREEN}${CHECK}${NC} Claude (${REMOVED} versões antigas)"
-    fi
+# npm cache (se npm estiver instalado)
+if command -v npm &> /dev/null; then
+    npm cache clean --force 2>/dev/null
 fi
-
-find ~/Downloads -name "*.dmg" -mtime +7 -delete 2>/dev/null
-rm -rf ~/Library/Logs/*.log 2>/dev/null
-echo -e "  ${GREEN}${CHECK}${NC} Logs e downloads antigos"
 
 echo ""
 
-# FASE 4: RESULTADO
+# ══════════════════════════════════════════════════════════════════════════════
+# FASE 5: RESULTADO
+# ══════════════════════════════════════════════════════════════════════════════
+
 DISK_FREE_AFTER=$(df / | tail -1 | awk '{print $4}')
 FREED=$(( (DISK_FREE_AFTER - DISK_FREE_BYTES) / 1024 / 1024 ))
 DISK_FREE_GB_AFTER=$(df -h / | tail -1 | awk '{print $4}')
@@ -211,7 +324,7 @@ echo -e "${CYAN}║${NC}                                                        
 echo -e "${CYAN}║${NC}   ${WHITE}Disco${NC}                                                         ${CYAN}║${NC}"
 echo -e "${CYAN}║${NC}   ${ARROW} Disponível: ${GREEN}${DISK_FREE_GB_AFTER}${NC}                                       ${CYAN}║${NC}"
 if [ "$FREED" -gt 0 ]; then
-echo -e "${CYAN}║${NC}   ${ARROW} Libertado:  ${GREEN}+${FREED} GB${NC}                                        ${CYAN}║${NC}"
+echo -e "${CYAN}║${NC}   ${ARROW} Libertado:  ${GREEN}+${FREED} GB${NC} ${DIM}(~${CLEANED_SIZE} MB)${NC}                           ${CYAN}║${NC}"
 fi
 echo -e "${CYAN}║${NC}                                                                  ${CYAN}║${NC}"
 echo -e "${CYAN}║${NC}   ${WHITE}Health Score${NC}                                                  ${CYAN}║${NC}"
